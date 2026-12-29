@@ -102,7 +102,7 @@ export function compile(anim) {
     f.key = solve(f, f.wl, f.wr);
   }
   frames.forEach((f, i) => { // cambio de mano: la pesa no salta, la mano nueva la toma donde está
-    const prev = frames.at(i - 1).hold;
+    const prev = frames[(i || frames.length) - 1].hold;
     f.shift = prev === f.hold || f.hold === 'none' ? null : sub(gripAt(f.key, prev), gripAt(f.key, f.hold));
     if (f.shift) f.from = bellDir({ ...f, hold: prev }, f.key);
   });

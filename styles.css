@@ -23,6 +23,8 @@ h1, h2, h3 { font-stretch: 118%; font-weight: 750; line-height: 1.08; letter-spa
 header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; }
 h1 { font-size: 1.05rem; letter-spacing: -.01em; }
 [hidden] { display: none !important; }
+#failed { padding: 24px 0; font-size: 1.1rem; }
+#failed a { color: var(--accent-ink); }
 .brand { display: flex; align-items: center; gap: 14px; }
 #home { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 14px 0 8px; border-radius: 10px; background: var(--stage); color: inherit; text-decoration: none; font-weight: 600; font-size: .9rem; }
 #home svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -67,7 +69,7 @@ h1 { font-size: 1.05rem; letter-spacing: -.01em; }
 .card:hover span { color: var(--accent-ink); }
 footer { border-top: 1px solid var(--rule); padding: 20px 0 32px; color: var(--soft); font-size: .875rem; }
 
-dialog { border: 0; padding: 0; margin: auto; width: min(1080px, calc(100vw - 48px)); height: min(720px, calc(100dvh - 48px)); max-width: none; max-height: none; background: var(--surface); color: var(--ink); border-radius: 24px; overflow: hidden; }
+dialog { border: 0; padding: 0; margin: auto; width: min(1080px, calc(100vw - 48px)); height: min(720px, calc(100vh - 48px)); max-width: none; max-height: none; background: var(--surface); color: var(--ink); border-radius: 24px; overflow: hidden; }
 dialog[open] { display: grid; grid-template-columns: 1.1fr 1fr; }
 dialog::backdrop { background: rgba(10, 13, 18, .6); }
 body:has(dialog[open]) { overflow: hidden; }
@@ -112,11 +114,11 @@ body:has(dialog[open]) { overflow: hidden; }
   .grid { grid-template-columns: 1fr 1fr; gap: 10px; }
   .card span { padding: 10px 12px 0; font-size: .95rem; }
   .card small { padding: 4px 12px 12px; }
-  dialog { width: 100vw; height: 100dvh; border-radius: 0; margin: 0; }
+  dialog { width: 100vw; height: 100vh; height: 100dvh; border-radius: 0; margin: 0; }
   dialog[open] { display: block; overflow-y: auto; }
-  .stage { height: 56dvh; }
+  .stage { height: 56vh; height: 56dvh; }
   .menu a { flex-direction: column; align-items: stretch; min-height: 0; }
-  .menu canvas { position: static; width: 100%; height: 46dvh; }
+  .menu canvas { position: static; width: 100%; height: 46vh; height: 46dvh; }
   .menu div { max-width: none; padding-top: 8px; }
   .menu .go { position: absolute; right: 22px; bottom: 22px; margin: 0; }
   .menu p { padding-right: 70px; }

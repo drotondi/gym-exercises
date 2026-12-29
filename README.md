@@ -27,12 +27,17 @@ Abrir `http://localhost:8000` (abrir `index.html` con doble clic no funciona: us
 | `js/i18n.js` | Textos de la interfaz y zonas |
 | `js/app.js` | Pantallas e interacción |
 | `scripts/check.mjs` | Control de calidad |
+| `scripts/version.mjs` | Sello de versión, antes de publicar |
 
 ## Cómo agregar un ejercicio
 
 1. Animación en `js/poses.js`: dos o más cuadros. Lo que no se define queda como parado, en reposo.
 2. Contenido en `js/exercises.js`, en los dos idiomas.
-3. Verificar textos, enlaces y posturas imposibles, y que la pesa no salte ni atraviese el cuerpo:
+3. Sellar la versión (evita que el navegador mezcle archivos viejos y nuevos) y verificar textos, enlaces y posturas imposibles, y que la pesa no salte ni atraviese el cuerpo:
+
+```bash
+node scripts/version.mjs
+```
 
 ```bash
 node scripts/check.mjs

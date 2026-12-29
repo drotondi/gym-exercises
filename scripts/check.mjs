@@ -4,6 +4,7 @@ import { compile, sample } from '../js/rig.js';
 import { POSES } from '../js/poses.js';
 import { EXERCISES, MODS } from '../js/exercises.js';
 import { ZONES, STR } from '../js/i18n.js';
+import { current } from './version.mjs';
 
 const err = [], sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), len = (a) => Math.hypot(...a);
 const gap = (p, a, b) => { const d = sub(b, a), t = Math.max(0, Math.min(1, dot(sub(p, a), d) / dot(d, d))); return len(sub(p, a.map((v, i) => v + d[i] * t))); };
@@ -15,6 +16,7 @@ for (const e of EXERCISES) {
   for (const x of [...e.up, ...e.dn]) if (typeof x === 'number' ? !ids.has(x) || x === e.id : !MODS[x]) err.push(`${e.id}: variante ${x}`);
   if (!STR.es.units[e.reps[1]] || !STR.en.units[e.reps[1]]) err.push(`${e.id}: unidad ${e.reps[1]}`);
 }
+if (!current) err.push('index.html tiene una versión vieja: correr node scripts/version.mjs');
 if (ids.size !== EXERCISES.length) err.push('ids repetidos');
 for (const [name, a] of Object.entries(POSES)) {
   const c = compile(a), worst = {};

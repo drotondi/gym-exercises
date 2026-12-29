@@ -9,7 +9,7 @@ const store = { get: (k) => { try { return localStorage.getItem(k); } catch { re
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const byId = new Map(EXERCISES.map((e) => [e.id, e]));
 const compiled = {};
-const anim = (name) => (compiled[name] ??= Object.assign(compile(POSES[name]), { ticks: POSES[name].ticks }));
+const anim = (name) => compiled[name] || (compiled[name] = Object.assign(compile(POSES[name]), { ticks: POSES[name].ticks }));
 
 let lang = store.get('lang') === 'en' ? 'en' : 'es';
 let zone = null, order = EXERCISES, current = null;
@@ -218,3 +218,4 @@ function setLang(l) {
 }
 document.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
 setLang(lang);
+window.appReady = true; // lo revisa index.html

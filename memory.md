@@ -10,6 +10,9 @@
 - 4 ejercicios de pecho agregados (53-56): la guía no trae ninguno con foco en pecho.
 - Sin framework ni build, para publicar directo desde GitHub.
 
+## Lecciones
+- Pantalla en negro tras publicar: la caché mezclaba archivos viejos y nuevos. Resuelto con sello de versión y recuperación automática en `index.html`.
+
 ## Supuestos a validar
 - Asignación de zonas principales/secundarias y nivel de cada ejercicio: criterio propio, la guía clasifica por patrón de movimiento.
 - La técnica mostrada no fue revisada por un entrenador.
