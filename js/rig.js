@@ -12,6 +12,8 @@ const len = (a) => Math.hypot(a[0], a[1], a[2]);
 const norm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const lerp = (a, b, t) => a + (b - a) * t;
 const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const smooth = (t) => t * t * (3 - 2 * t);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // Interpola dirección por arco y longitud en línea: las manos describen curvas naturales.
@@ -48,7 +50,7 @@ const DEF = {
   kl: [0.3, 0.1, 1], kr: [-0.3, 0.1, 1],
   hl: { s: [0.1, -0.58, 0.04] }, hr: { s: [-0.1, -0.58, 0.04] },
   el: [0.35, -0.5, -0.8], er: [-0.35, -0.5, -0.8],
-  hold: 'r', kd: [0, -1, 0], t: 1000, ease: 'io',
+  hold: 'r', kd: [0, -1, 0], ka: [1, 0, 0.3], t: 1000, d: null, flow: false,
 };
 const NUM = ['face', 'lean', 'side', 'turn', 'tilt', 'look', 'gz'];
 const VEC = ['p', 'fl', 'fr', 'dl', 'dr', 'kl', 'kr', 'el', 'er'];
@@ -63,7 +65,7 @@ function trunk(q) {
   };
 }
 
-function solve(q, handL, handR, kd) {
+function solve(q, handL, handR) {
   const j = trunk(q);
   const hb = basis(q.face, q.side * 0.6, q.look, q.turn * 0.6);
   j.hb = hb;
@@ -74,39 +76,49 @@ function solve(q, handL, handR, kd) {
   Object.assign(j, {
     kneeL: ll.mid, ankL: ll.end, kneeR: lr.mid, ankR: lr.end, elbL: al.mid, hanL: al.end, elbR: ar.mid, hanR: ar.end,
     toeL: add(ll.end, mul(norm(q.dl), 0.15)), toeR: add(lr.end, mul(norm(q.dr), 0.15)),
-    dl: norm(q.dl), dr: norm(q.dr), over: { legL: ll.over, legR: lr.over, armL: al.over, armR: ar.over }, kd, gz: q.gz,
+    dl: norm(q.dl), dr: norm(q.dr), over: { legL: ll.over, legR: lr.over, armL: al.over, armR: ar.over }, gz: q.gz,
   });
   return j;
 }
 
+// Dirección asa → base de la pesa según el cuadro: 'arm' = prolonga el antebrazo, {c} = relativa al pecho, [x,y,z] = fija.
+const forearm = (j, h) => norm(h === 'l' ? sub(j.hanL, j.elbL) : h === 'b' ? sub(mix(j.hanL, j.hanR, 0.5), mix(j.elbL, j.elbR, 0.5)) : sub(j.hanR, j.elbR));
+const bellDir = (f, j) => norm(f.kd === 'arm' ? forearm(j, f.hold) : f.kd.c ? apply(j.ch, f.kd.c) : f.kd);
+const gripAt = (j, h) => (h === 'l' ? j.hanL : h === 'r' ? j.hanR : mix(j.hanL, j.hanR, 0.5));
+const SWITCH = 260; // ms que tarda el asa en acomodarse en la mano que la recibe
+
 // Convierte los cuadros clave de poses.js en una línea de tiempo lista para muestrear.
 export function compile(anim) {
   let frames = anim.frames.map((f) => ({ ...DEF, ...f }));
-  if (anim.pingpong) frames = frames.concat(frames.slice(1, -1).reverse().map((f) => ({ ...f })));
+  if (anim.pingpong) frames = frames.concat(frames.slice(1, -1).reverse().map((f, i, l) => ({ ...f, t: (l[i + 1] || { t: 0 }).t || frames[0].t })));
   for (const f of frames) {
     if (f.tilt === null) f.tilt = f.lean;
     if (f.look === null) f.look = f.lean > 0 ? f.lean * 0.55 : f.lean;
+    if (f.d === null) f.d = f.flow ? 0 : 220; // pausa breve para que se lea la posición
     const k = trunk(f);
     const resolve = (h, sh) => (h.w ? h.w : h.c ? add(k.sh, apply(k.ch, h.c)) : add(sh, h.s));
     f.wl = resolve(f.hl, k.sl); f.wr = resolve(f.hr, k.sr);
     f.ol = sub(f.wl, k.sl); f.or = sub(f.wr, k.sr);
-    if (f.kd === 'arm') {
-      const j = solve(f, f.wl, f.wr, [0, -1, 0]);
-      f.kv = f.hold === 'l' ? norm(sub(j.hanL, j.elbL)) : f.hold === 'b' ? norm(sub(mix(j.hanL, j.hanR, 0.5), mix(j.elbL, j.elbR, 0.5))) : norm(sub(j.hanR, j.elbR));
-    } else f.kv = norm(f.kd.c ? apply(k.ch, f.kd.c) : f.kd);
+    f.key = solve(f, f.wl, f.wr);
   }
-  const total = frames.reduce((s, f) => s + f.t, 0);
+  frames.forEach((f, i) => { // cambio de mano: la pesa no salta, la mano nueva la toma donde está
+    const prev = frames.at(i - 1).hold;
+    f.shift = prev === f.hold || f.hold === 'none' ? null : sub(gripAt(f.key, prev), gripAt(f.key, f.hold));
+    if (f.shift) f.from = bellDir({ ...f, hold: prev }, f.key);
+  });
+  const total = frames.reduce((s, f) => s + f.t + f.d, 0);
   const c = { frames, total, yaw: anim.yaw ?? 60, bells: anim.bells || null, loopGz: anim.loopGz || 0 };
-  c.path = Array.from({ length: 96 }, (_, i) => sample(c, (i / 96) * total));
+  c.path = Array.from({ length: 120 }, (_, i) => sample(c, (i / 120) * total));
   return c;
 }
 
 export function sample(c, ms) {
   let t = ((ms % c.total) + c.total) % c.total, i = 0;
-  while (t >= c.frames[i].t && i < c.frames.length - 1) t -= c.frames[i++].t;
+  while (t >= c.frames[i].t + c.frames[i].d && i < c.frames.length - 1) { t -= c.frames[i].t + c.frames[i].d; i++; }
   const a = c.frames[i], b = c.frames[(i + 1) % c.frames.length];
-  let u = clamp(t / a.t, 0, 1);
-  if (a.ease === 'io') u = 0.5 - Math.cos(u * Math.PI) / 2;
+  // Hermite: arranca y frena suave en los extremos, y pasa de largo por los cuadros "flow"
+  const x = clamp((t - a.d) / a.t, 0, 1), s0 = a.flow ? 1 : 0, s1 = b.flow ? 1 : 0;
+  const u = x * (1 - x) * (1 - x) * s0 + smooth(x) - x * x * (1 - x) * s1;
   const q = {};
   for (const k of NUM) q[k] = lerp(a[k], b[k], u);
   for (const k of VEC) q[k] = mix(a[k], b[k], u);
@@ -118,11 +130,17 @@ export function sample(c, ms) {
   }
   const k = trunk(q);
   const hand = (key, w, o, sh) => (a[key].w && b[key].w ? mix(a[w], b[w], u) : add(sh, slerp(a[o], b[o], u)));
-  const j = solve(q, hand('hl', 'wl', 'ol', k.sl), hand('hr', 'wr', 'or', k.sr), norm(slerp(a.kv, b.kv, u)));
-  const at = (h) => (h === 'l' ? j.hanL : h === 'r' ? j.hanR : mix(j.hanL, j.hanR, 0.5));
+  const j = solve(q, hand('hl', 'wl', 'ol', k.sl), hand('hr', 'wr', 'or', k.sr));
+  j.phase = i;
+  const settled = a.shift ? smooth(clamp(t / Math.min(SWITCH, a.t + a.d), 0, 1)) : 1;
+  let dir = norm(slerp(bellDir(a, j), bellDir({ ...b, hold: a.hold === b.hold ? b.hold : a.hold }, j), u));
+  if (settled < 1) dir = norm(slerp(a.from, dir, settled));
+  const axA = apply(j.ch, a.ka); let axB = apply(j.ch, b.ka); if (dot(axA, axB) < 0) axB = mul(axB, -1);
+  let axis = slerp(norm(axA), norm(axB), u); axis = norm(sub(axis, mul(dir, dot(axis, dir))));
+  const settle = a.shift ? mul(a.shift, 1 - settled) : [0, 0, 0];
   j.bells = (c.bells || [a.hold]).filter((h) => h !== 'none').map((h, n) => {
-    const d = n ? [-j.kd[0], j.kd[1], j.kd[2]] : j.kd;
-    return { grip: at(h), dir: d, body: add(at(h), mul(d, 0.165)) };
+    const m = (v) => (n ? [-v[0], v[1], v[2]] : v), grip = add(gripAt(j, h), settle);
+    return { hold: h, grip, dir: m(dir), axis: m(axis), body: add(grip, mul(m(dir), 0.165)) };
   });
   return j;
 }
@@ -167,6 +185,32 @@ function blob(circles) { // envolvente convexa de varios círculos
   const p = new Path2D(); h.forEach((q, i) => (i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1]))); p.closePath(); return p;
 }
 
+// Orden de capas: donde dos partes se superponen en pantalla, va adelante la que está más cerca en ese punto.
+function arrange(items) {
+  const n = items.length, behind = items.map(() => new Set());
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) {
+    let best = 0;
+    for (const p of items[a].pts) for (const q of items[b].pts) {
+      const r = p[3] + q[3], dx = p[0] - q[0], dy = p[1] - q[1];
+      if (dx * dx + dy * dy < r * r && Math.abs(p[2] - q[2]) > Math.abs(best)) best = p[2] - q[2];
+    }
+    // la remera cae sobre el muslo, salvo que la pierna esté claramente adelante
+    const hem = items[a].id === 'torso' && items[b].id.startsWith('leg') ? 1 : items[b].id === 'torso' && items[a].id.startsWith('leg') ? -1 : 0;
+    if (hem && Math.abs(best) < 0.075) best = hem;
+    if (best > 0.012) behind[a].add(b); else if (best < -0.012) behind[b].add(a);
+  }
+  const left = new Set(items.keys()), out = [];
+  while (left.size) {
+    let pick = -1, free = false;
+    for (const i of left) {
+      const ok = ![...behind[i]].some((k) => left.has(k));
+      if (pick < 0 || (ok && !free) || (ok === free && items[i].z < items[pick].z)) { pick = i; free = ok; }
+    }
+    left.delete(pick); out.push(items[pick]);
+  }
+  return out;
+}
+
 const parse = (h) => { h = h.trim().replace('#', ''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
 const blend = (a, b, t) => { const x = parse(a), y = parse(b); return '#' + x.map((v, i) => Math.round(lerp(v, y[i], t)).toString(16).padStart(2, '0')).join(''); };
 
@@ -197,12 +241,18 @@ export function draw(ctx, j, view, theme, heat = {}, trail = null) {
   // Estela de la kettlebell
   if (trail) for (const pts of trail) for (let i = 1; i < pts.length; i++) {
     const a = P(pts[i - 1]), b = P(pts[i]), f = 1 - i / pts.length;
-    ctx.globalAlpha = f * 0.5; ctx.strokeStyle = theme.accent; ctx.lineWidth = 0.02 + 0.09 * f; ctx.lineCap = 'butt';
+    ctx.globalAlpha = f * 0.5; ctx.strokeStyle = theme.trail; ctx.lineWidth = 0.02 + 0.1 * f; ctx.lineCap = 'butt';
     ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
   }
   ctx.globalAlpha = 1; ctx.lineCap = 'round';
 
-  const items = [], put = (z, fn) => items.push([z, fn]);
+  const held = (h) => j.bells.find((b) => len(sub(h, b.grip)) < 0.1);
+  const fist = (h, wrist) => { // mano abierta o puño cerrado a lo largo del asa
+    const b = held(h), w = P(wrist);
+    if (!b) return blob([[P(h), 0.042], [w, 0.033]]);
+    return blob([[P(add(h, mul(b.axis, 0.026))), 0.036], [P(add(h, mul(b.axis, -0.026))), 0.036], [w, 0.033]]);
+  };
+  const items = [], put = (z, fn, id, ...caps) => items.push({ z, fn, id, pts: caps.flatMap(([a, b, r]) => { const p = P(a), q = P(b); return [0, 0.33, 0.67, 1].map((t) => [...mix(p, q, t), r]); }) });
   const paint = (paths) => { // contorno de todo el grupo y después relleno: sin costuras en las articulaciones
     ctx.strokeStyle = theme.line; ctx.lineWidth = LW * 2;
     for (const [p] of paths) ctx.stroke(p);
@@ -236,15 +286,15 @@ export function draw(ctx, j, view, theme, heat = {}, trail = null) {
       [blob([[P(heel), 0.043], [P(ball), 0.034], [P(add(an, mul(d, 0.03))), 0.046]]), shade(theme.shoe, z)],
       [blob([[P(mix(hip, kn, 0.4)), 0.084], [n, 0.064]]), shade(hot(theme.skin, 'legs'), z)],
       [shorts, shade(hot(theme.shorts, 'legs'), z)],
-    ]); glow(shorts, [[at(hip, j.pel, [0, -0.01, -0.08]), mul(j.pel[2], -1), 0.14, k('glutes')]]); });
+    ]); glow(shorts, [[at(hip, j.pel, [0, -0.01, -0.08]), mul(j.pel[2], -1), 0.14, k('glutes')]]); }, 'leg' + S, [mix(hip, kn, 0.3), kn, 0.08], [kn, an, 0.055]);
     const s = P(j[S === 'L' ? 'sl' : 'sr']), e = P(j['elb' + S]), w = P(j['han' + S]), sh = j[S === 'L' ? 'sl' : 'sr'], el = j['elb' + S];
     const wr = mix(el, j['han' + S], 0.84), za = (s[2] + 1.6 * e[2] + 2 * w[2]) / 4.6 + 0.02;
     put(za, () => paint([
-      [blob([[w, 0.044], [P(wr), 0.034]]), shade(theme.skin, za)],
+      [fist(j['han' + S], wr), shade(theme.skin, za)],
       [blob([[e, 0.044], [P(mix(el, wr, 0.3)), 0.046], [P(wr), 0.032]]), shade(blend(theme.skin, theme.accent, k('arms') * 0.45), za)],
       [blob([[P(mix(sh, el, 0.4)), 0.054], [e, 0.044]]), shade(hot(theme.skin, 'arms'), za)],
       [blob([[s, 0.07], [P(mix(sh, el, 0.52)), 0.062]]), shade(blend(hot(theme.tee, 'arms'), theme.accent, k('shoulders')), za)],
-    ]));
+    ]), 'arm' + S, [sh, el, 0.055], [el, j['han' + S], 0.042]);
   }
 
   // Torso
@@ -253,7 +303,7 @@ export function draw(ctx, j, view, theme, heat = {}, trail = null) {
     const p = blob([[P(j.hipL), 0.106], [P(j.hipR), 0.106], [P(at(j.pelvis, j.pel, [0, 0.1, 0])), 0.118], [P(at(j.pelvis, j.pel, [0, 0.01, -0.035])), 0.115]]);
     paint([[p, theme.shorts]]);
     glow(p, [-1, 1].map((s) => [at(j.pelvis, j.pel, [s * 0.07, -0.02, -0.1]), mul(j.pel[2], -1), 0.13, k('glutes')]));
-  });
+  }, 'pelvis', [j.hipL, j.hipR, 0.1]);
   put(zc, () => {
     const neck = blob([[P(j.neck), 0.055], [P(mix(j.neck, j.head, 0.6)), 0.05]]);
     paint([[neck, blend(theme.skin, theme.far, 0.12)]]);
@@ -267,7 +317,7 @@ export function draw(ctx, j, view, theme, heat = {}, trail = null) {
       [at(j.sh, j.ch, [0, -0.09, -0.1]), mul(j.ch[2], -1), 0.2, k('back')], [at(j.waist, j.ch, [0, 0.05, -0.1]), mul(j.ch[2], -1), 0.14, k('back')],
       [at(j.waist, j.ch, [0, 0.04, 0.1]), j.ch[2], 0.12, k('core')], [at(j.waist, j.pel, [0, -0.07, 0.1]), j.pel[2], 0.12, k('core')],
     ]);
-  });
+  }, 'torso', [j.pelvis, j.sh, 0.12], [mix(j.sl, j.sh, 0.3), mix(j.sr, j.sh, 0.3), 0.08]);
 
   // Cabeza
   const H = (v) => P(at(j.head, j.hb, v)), front = P(j.hb[2])[2] - P([0, 0, 0])[2];
@@ -283,25 +333,36 @@ export function draw(ctx, j, view, theme, heat = {}, trail = null) {
       ctx.fill(fringe); ctx.clip(fringe); ctx.strokeStyle = theme.hair; ctx.lineWidth = LW * 3; ctx.stroke(face); ctx.restore();
       paint(ears);
     } else paint([[face, theme.skin], ...ears, [hair, theme.hair]]);
-  });
+  }, 'head', [j.head, add(j.head, mul(j.hb[1], -0.05)), 0.09]);
 
   for (const b of j.bells) {
-    const g = P(b.grip), c = P(b.body), z = Math.max(c[2], g[2] - 0.05) + 0.03;
-    let ax = add(j.ch[0], mul(j.ch[2], 0.45)); ax = sub(ax, mul(b.dir, dot(ax, b.dir)));
-    ax = norm(len(ax) > 0.2 ? ax : j.ch[1]);
-    const pt = (o, a, d) => P(add(add(o, mul(ax, a)), mul(b.dir, d)));
-    put(z, () => {
-      const h = new Path2D(), q = [pt(b.grip, 0.068, 0.12), pt(b.grip, 0.066, 0.02), pt(b.grip, 0.04, -0.005), pt(b.grip, -0.04, -0.005), pt(b.grip, -0.066, 0.02), pt(b.grip, -0.068, 0.12)];
-      q.forEach((v, i) => (i ? h.lineTo(v[0], v[1]) : h.moveTo(v[0], v[1])));
-      ctx.strokeStyle = theme.bellEdge; ctx.lineWidth = 0.036 + LW * 1.4; ctx.stroke(h);
-      ctx.strokeStyle = theme.bell; ctx.lineWidth = 0.036; ctx.stroke(h);
-      const body = new Path2D(); body.arc(c[0], c[1], 0.104, 0, 7); ctx.strokeStyle = theme.bellEdge; ctx.lineWidth = LW * 1.4; ctx.stroke(body); ctx.fillStyle = theme.bell; ctx.fill(body);
-      ctx.fillStyle = theme.accent; ctx.beginPath(); ctx.arc(c[0], c[1], 0.036, 0, 7); ctx.fill();
-    });
-    for (const w of [j.hanL, j.hanR]) if (len(sub(w, b.grip)) < 0.09) { // dedos sobre el asa
-      const q = P(w); put(z + 0.004, () => paint([[blob([[q, 0.04]]), theme.skin]]));
-    }
+    const pt = (a, d, n = 0) => P(add(add(add(b.grip, mul(b.axis, a)), mul(b.dir, d)), mul(side, n)));
+    const side = cross(b.axis, b.dir), D3 = (v) => P(v)[2] - P([0, 0, 0])[2];
+    put(P(b.body)[2], () => {
+      const horns = new Path2D();
+      [[0.074, 0.125], [0.07, 0.04], [0.052, 0.006], [0.03, -0.003], [-0.03, -0.003], [-0.052, 0.006], [-0.07, 0.04], [-0.074, 0.125]]
+        .forEach(([x, d], i) => { const v = pt(x, d); i ? horns.lineTo(v[0], v[1]) : horns.moveTo(v[0], v[1]); });
+      const c = P(b.body), handle = () => {
+        ctx.strokeStyle = theme.line; ctx.lineWidth = 0.034 + LW * 2; ctx.stroke(horns);
+        ctx.strokeStyle = theme.steel; ctx.lineWidth = 0.034; ctx.stroke(horns);
+      };
+      const disc = (d, n, r, u, v) => { const p = new Path2D(); RING.forEach((k, i) => { const q = P(add(add(b.body, add(mul(b.dir, d), mul(side, n))), add(mul(u, k[0] * r), mul(v, k[1] * r)))); i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1]); }); p.closePath(); return p; };
+      const ball = () => {
+        const foot = RING.map((k) => [P(add(add(b.body, mul(b.dir, 0.098)), add(mul(b.axis, k[0] * 0.066), mul(side, k[1] * 0.066)))), 0.001]);
+        const pts = hull([...RING.map((k) => [c[0] + k[0] * 0.1, c[1] + k[1] * 0.1]), ...foot.map(([q]) => [q[0], q[1]])]), body = new Path2D();
+        pts.forEach((q, i) => (i ? body.lineTo(q[0], q[1]) : body.moveTo(q[0], q[1]))); body.closePath();
+        ctx.strokeStyle = theme.bellEdge; ctx.lineWidth = LW * 2; ctx.stroke(body); ctx.fillStyle = theme.bell; ctx.fill(body);
+        if (D3(b.dir) > 0.12) { ctx.fillStyle = theme.base; ctx.fill(disc(0.098, 0, 0.064, b.axis, side)); } // base plana
+        const f = D3(side); // placa en las dos caras: muestra hacia dónde mira la pesa
+        if (Math.abs(f) > 0.12) { ctx.fillStyle = theme.steel; ctx.fill(disc(0, Math.sign(f) * 0.088, 0.045, b.axis, b.dir)); }
+      };
+      if (D3(b.dir) > 0) { handle(); ball(); } else { ball(); handle(); }
+      for (const S of ['L', 'R']) { // dedos cerrados sobre el asa
+        const h = j['han' + S]; if (len(sub(h, b.grip)) > 0.1) continue;
+        paint([[blob([[P(add(h, mul(b.axis, 0.024))), 0.034], [P(add(h, mul(b.axis, -0.024))), 0.034]]), theme.skin]]);
+      }
+    }, 'bell', [b.body, b.body, 0.1], [b.grip, b.body, 0.05]);
   }
-  items.sort((a, b) => a[0] - b[0]).forEach(([, fn]) => fn());
+  arrange(items).forEach((i) => i.fn());
   ctx.restore();
 }

@@ -1,7 +1,7 @@
 import { compile, sample, bounds, draw } from './rig.js';
 import { POSES } from './poses.js';
 import { EXERCISES, MODS } from './exercises.js';
-import { ZONES, STR } from './i18n.js';
+import { SECTIONS, ZONES, STR } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -19,7 +19,7 @@ const zoneName = (id) => ZONES.find((z) => z.id === id)[lang];
 let theme;
 const readTheme = () => {
   const c = getComputedStyle(document.documentElement), v = (n) => c.getPropertyValue(n).trim();
-  theme = { skin: v('--f-skin'), tee: v('--f-tee'), shorts: v('--f-shorts'), shoe: v('--f-shoe'), hair: v('--f-hair'), line: v('--f-line'), far: v('--f-far'), bell: v('--f-bell'), bellEdge: v('--f-edge'), accent: v('--accent'), shadow: v('--f-shadow') };
+  theme = { skin: v('--f-skin'), tee: v('--f-tee'), shorts: v('--f-shorts'), shoe: v('--f-shoe'), hair: v('--f-hair'), line: v('--f-line'), far: v('--f-far'), bell: v('--f-bell'), bellEdge: v('--f-edge'), steel: v('--f-steel'), base: v('--f-base'), trail: v('--f-trail'), accent: v('--accent'), shadow: v('--f-shadow') };
 };
 readTheme();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readTheme(); views.forEach((v) => (v.dirty = true)); });
@@ -99,6 +99,19 @@ function zoneAt(x, y) { // qué parte del muñeco se tocó
 }
 $('#body').addEventListener('click', (e) => { const z = zoneAt(e.offsetX, e.offsetY); if (z) choose(z, true); });
 
+// ---------- Portada ----------
+let tiles = [];
+function paintMenu() {
+  tiles.forEach(unmount); tiles = [];
+  $('#menu').replaceChildren(...SECTIONS.map((s) => {
+    const canvas = el('canvas'), arrow = el('span', { className: 'go', innerHTML: '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>' });
+    canvas.setAttribute('aria-hidden', 'true'); arrow.setAttribute('aria-hidden', 'true');
+    const c = anim(s.pose);
+    tiles.push(mount(canvas, { c, yaw: c.yaw, ms: still.matches ? 900 : 0, speed: 1, pad: 28, playing: !still.matches, heat: s.heat, trail: true }));
+    return el('li', {}, el('a', { href: `#/${s.id}` }, canvas, el('div', {}, el('h3', { textContent: s[lang][0] }), el('p', { textContent: s[lang][1] }), arrow)));
+  }));
+}
+
 // ---------- Lista ----------
 const narrow = matchMedia('(max-width: 1000px)');
 function choose(z, scroll) {
@@ -132,18 +145,22 @@ function paintList() {
     })))));
 }
 
-// ---------- Ficha del ejercicio (#/7) ----------
+// ---------- Rutas: #/ portada · #/kettlebell sección · #/kettlebell/7 ficha ----------
 const detail = $('#detail');
-const stage = mount($('#stage'), { c: idle, yaw: 0, ms: 0, speed: 1, pad: 40, low: 84, playing: !still.matches, heat: {}, trail: true });
+const stage = mount($('#stage'), { c: idle, yaw: 0, ms: 0, speed: 1, pad: 40, low: 116, playing: !still.matches, heat: {}, trail: true });
 let inApp = false; // si la ficha se abrió desde la lista, cerrar equivale a "atrás"
-const go = (id) => { if (detail.open) history.replaceState(null, '', `#/${id}`), route(); else { inApp = true; location.hash = `#/${id}`; } };
+const go = (id) => { if (detail.open) history.replaceState(null, '', `#/kettlebell/${id}`), route(); else { inApp = true; location.hash = `#/kettlebell/${id}`; } };
 function leave() {
-  if (!location.hash) return;
-  if (inApp) { inApp = false; history.back(); } else { history.replaceState(null, '', location.pathname + location.search); route(); }
+  if (!current) return;
+  if (inApp) { inApp = false; history.back(); } else { history.replaceState(null, '', '#/kettlebell'); route(); }
 }
 function route() {
-  const e = byId.get(Number(location.hash.slice(2)));
-  if (!e) { current = null; inApp = false; if (detail.open) detail.close(); document.title = T().title; return; }
+  if (/^#\/\d+$/.test(location.hash)) history.replaceState(null, '', location.hash.replace('#/', '#/kettlebell/')); // enlaces de la primera versión
+  const [, section, id] = location.hash.split('/'), home = section !== 'kettlebell';
+  if (home === $('#landing').hidden) { $('#landing').hidden = !home; $('#section').hidden = home; scrollTo(0, 0); }
+  $('#home').hidden = home; $('#brand').textContent = home ? T().brand : T().title;
+  const e = home ? null : byId.get(Number(id));
+  if (!e) { current = null; inApp = false; if (detail.open) detail.close(); document.title = home ? T().brand : T().title; return; }
   if (current !== e) {
     const c = anim(e.pose);
     Object.assign(stage, { c, yaw: c.yaw, ms: 0, heat: heatOf(e), box: null, dirty: true });
@@ -169,18 +186,22 @@ function paintDetail() {
 function paintControls() {
   $('#play').textContent = stage.playing ? T().pause : T().play;
   $('#slow').setAttribute('aria-pressed', stage.speed < 1);
+  $('#scrub').setAttribute('aria-label', T().scrub);
   for (const k of ['prev', 'next', 'close']) $(`#${k}`).setAttribute('aria-label', T()[k]);
 }
 const move = (d) => { const i = order.indexOf(current); go(order[i < 0 ? 0 : (i + d + order.length) % order.length].id); };
 $('#play').onclick = () => { stage.playing = !stage.playing; paintControls(); };
 $('#slow').onclick = () => { stage.speed = stage.speed < 1 ? 1 : 0.4; paintControls(); };
+const scrub = $('#scrub');
+scrub.oninput = () => { stage.playing = false; stage.ms = (scrub.value / 1000) * (stage.c.total - 1); stage.dirty = true; paintControls(); };
+stage.step = () => { if (stage.playing) scrub.value = ((stage.ms % stage.c.total) / stage.c.total) * 1000; };
 $('#prev').onclick = () => move(-1);
 $('#next').onclick = () => move(1);
 $('#close').onclick = leave;
 detail.addEventListener('cancel', (e) => { e.preventDefault(); leave(); });
 detail.addEventListener('close', () => { if (current) leave(); });
 detail.addEventListener('click', (e) => { if (e.target === detail) leave(); });
-detail.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') move(-1); if (e.key === 'ArrowRight') move(1); });
+detail.addEventListener('keydown', (e) => { if (e.target.id === 'scrub') return; if (e.key === 'ArrowLeft') move(-1); if (e.key === 'ArrowRight') move(1); });
 let grab = null;
 $('#stage').addEventListener('pointerdown', (e) => { grab = e.clientX; e.target.setPointerCapture(e.pointerId); });
 $('#stage').addEventListener('pointermove', (e) => { if (grab === null) return; stage.yaw -= (e.clientX - grab) * 0.6; grab = e.clientX; stage.dirty = true; });
@@ -193,7 +214,7 @@ function setLang(l) {
   document.querySelectorAll('[data-t]').forEach((n) => (n.textContent = T()[n.dataset.t]));
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === l));
   $('#body').setAttribute('aria-label', T().figure);
-  paintZones(); paintList(); route();
+  paintMenu(); paintZones(); paintList(); route();
 }
 document.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
 setLang(lang);

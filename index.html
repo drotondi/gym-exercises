@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ejercicios con kettlebell</title>
+<title>Ejercicios de gimnasio</title>
 <meta name="description" content="Ejercicios con kettlebell animados, por zona del cuerpo. En español e inglés.">
 <meta name="theme-color" content="#e6e9ed" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12161c" media="(prefers-color-scheme: dark)">
@@ -13,13 +13,17 @@
 </head>
 <body>
 <header>
-  <h1 data-t="title"></h1>
+  <div class="brand"><a id="home" href="#/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-t="menu"></span></a><h1 id="brand"></h1></div>
   <div class="lang" role="group" aria-label="Idioma / Language">
     <button type="button" data-lang="es" lang="es" aria-label="Español">ES</button>
     <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
   </div>
 </header>
-<main>
+<main id="landing">
+  <h2 data-t="welcome"></h2>
+  <ul class="menu" id="menu"></ul>
+</main>
+<main id="section" hidden>
   <section class="picker" aria-labelledby="pick">
     <div class="intro"><h2 id="pick" data-t="pick"></h2><p data-t="hint"></p></div>
     <canvas id="body" role="img"></canvas>
@@ -34,6 +38,7 @@
     <canvas id="stage" role="img"></canvas>
     <p class="drag" data-t="drag"></p>
     <div class="controls">
+      <input type="range" id="scrub" min="0" max="1000" value="0">
       <button type="button" id="play"></button>
       <button type="button" id="slow" aria-pressed="false" data-t="slow"></button>
     </div>

@@ -5,12 +5,12 @@
   --bg: #e6e9ed; --surface: #f5f6f8; --stage: #dce1e7; --ink: #161b23; --soft: #525c6a; --rule: #c6cdd6;
   --accent: #ff4a26; --accent-ink: #b52a0c;
   /* colores del muñeco (los lee app.js) */
-  --f-skin: #e6c6ae; --f-tee: #ffffff; --f-shorts: #3b4659; --f-shoe: #1c222d; --f-hair: #2b303b; --f-line: #1c222d; --f-far: #5d6878; --f-bell: #161b23; --f-edge: #dce1e7; --f-shadow: rgba(22, 27, 35, .12);
+  --f-skin: #e6c6ae; --f-tee: #ffffff; --f-shorts: #3b4659; --f-shoe: #1c222d; --f-hair: #2b303b; --f-line: #1c222d; --f-far: #5d6878; --f-bell: #161b23; --f-edge: #dce1e7; --f-shadow: rgba(22, 27, 35, .12); --f-steel: #aeb8c5; --f-base: #465163; --f-trail: #7f8c9d;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #12161c; --surface: #1b2129; --stage: #28303b; --ink: #eef1f5; --soft: #a4aebb; --rule: #343d49; --accent-ink: #ff8468;
-    --f-skin: #dcb99f; --f-tee: #e9edf2; --f-shorts: #64738b; --f-shoe: #aab4c2; --f-hair: #4d3d35; --f-line: #0d1015; --f-far: #2b3340; --f-bell: #0d1015; --f-edge: #8f9bab; --f-shadow: rgba(0, 0, 0, .3);
+    --f-skin: #dcb99f; --f-tee: #e9edf2; --f-shorts: #64738b; --f-shoe: #aab4c2; --f-hair: #4d3d35; --f-line: #0d1015; --f-far: #2b3340; --f-bell: #0d1015; --f-edge: #8f9bab; --f-shadow: rgba(0, 0, 0, .3); --f-steel: #aab5c3; --f-base: #465163; --f-trail: #8593a6;
   }
 }
 * { box-sizing: border-box; margin: 0; }
@@ -22,11 +22,27 @@ h1, h2, h3 { font-stretch: 118%; font-weight: 750; line-height: 1.08; letter-spa
 
 header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; }
 h1 { font-size: 1.05rem; letter-spacing: -.01em; }
+[hidden] { display: none !important; }
+.brand { display: flex; align-items: center; gap: 14px; }
+#home { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 14px 0 8px; border-radius: 10px; background: var(--stage); color: inherit; text-decoration: none; font-weight: 600; font-size: .9rem; }
+#home svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+#landing { padding: 4vh 0 56px; min-height: calc(100dvh - 170px); }
+#landing > h2 { font-size: clamp(2.1rem, 5.4vw, 4rem); max-width: 14ch; margin-bottom: clamp(24px, 4vh, 44px); }
+.menu { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 20px; }
+.menu a { position: relative; display: flex; align-items: flex-end; min-height: clamp(340px, 52vh, 520px); border-radius: 24px; overflow: hidden; background: var(--stage); color: inherit; text-decoration: none; }
+.menu canvas { position: absolute; right: 0; top: 0; width: 62%; height: 100%; }
+.menu div { position: relative; padding: clamp(22px, 3vw, 40px); max-width: 50%; }
+.menu h3 { font-size: clamp(2rem, 4vw, 3.2rem); }
+.menu p { color: var(--soft); margin-top: 8px; font-size: 1.05rem; }
+.menu .go { display: grid; place-items: center; width: 52px; height: 52px; margin-top: 22px; border-radius: 50%; background: var(--ink); color: var(--bg); transition: transform .25s; }
+.menu a:hover .go { transform: translateX(6px); }
+.go svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .lang { display: flex; background: var(--stage); border-radius: 10px; padding: 3px; }
 .lang button { min-width: 44px; min-height: 38px; text-align: center; border-radius: 8px; font-weight: 600; font-size: .9rem; color: var(--soft); }
 .lang button[aria-pressed=true] { background: var(--surface); color: var(--ink); }
 
-main { display: grid; grid-template-columns: minmax(340px, 420px) 1fr; gap: 48px; align-items: start; }
+#section { display: grid; grid-template-columns: minmax(340px, 420px) 1fr; gap: 48px; align-items: start; }
 .picker { position: sticky; top: 0; padding: 12px 0 24px; display: grid; grid-template-columns: 1fr 150px; column-gap: 12px; }
 .intro { grid-column: 1 / -1; margin-bottom: 8px; }
 .intro h2 { font-size: clamp(1.9rem, 3.2vw, 2.6rem); }
@@ -59,7 +75,8 @@ body:has(dialog[open]) { overflow: hidden; }
 #stage { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 #stage:active { cursor: grabbing; }
 .drag { position: absolute; left: 24px; top: 24px; color: var(--soft); font-size: .875rem; pointer-events: none; }
-.controls { position: absolute; left: 20px; bottom: 20px; display: flex; gap: 8px; }
+.controls { position: absolute; left: 20px; right: 20px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 6px 8px; }
+#scrub { width: 100%; height: 32px; margin: 0; accent-color: var(--ink); cursor: pointer; }
 .controls button { min-height: 44px; padding: 0 16px; border-radius: 12px; background: var(--surface); font-weight: 600; font-size: .95rem; }
 .controls button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
 .info { padding: 84px 36px 36px; overflow-y: auto; min-height: 0; }
@@ -82,7 +99,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .dnav svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 @media (max-width: 1000px) {
-  main { grid-template-columns: 1fr; gap: 12px; }
+  #section { grid-template-columns: 1fr; gap: 12px; }
   .picker { position: static; grid-template-columns: 1fr minmax(150px, 40%); }
   #body { height: 400px; }
   .results { min-height: 0; scroll-margin-top: 12px; }
@@ -97,9 +114,15 @@ body:has(dialog[open]) { overflow: hidden; }
   .card small { padding: 4px 12px 12px; }
   dialog { width: 100vw; height: 100dvh; border-radius: 0; margin: 0; }
   dialog[open] { display: block; overflow-y: auto; }
-  .stage { height: 52dvh; }
+  .stage { height: 56dvh; }
+  .menu a { flex-direction: column; align-items: stretch; min-height: 0; }
+  .menu canvas { position: static; width: 100%; height: 46dvh; }
+  .menu div { max-width: none; padding-top: 8px; }
+  .menu .go { position: absolute; right: 22px; bottom: 22px; margin: 0; }
+  .menu p { padding-right: 70px; }
+  #landing { padding-top: 12px; }
   .drag { left: 16px; top: 28px; }
-  .controls { left: 16px; bottom: 16px; }
+  .controls { left: 16px; right: 16px; bottom: 12px; }
   .info { padding: 24px 20px 40px; overflow: visible; }
   .dnav { position: fixed; right: 12px; top: max(12px, env(safe-area-inset-top)); }
   .dnav button { background: var(--surface); }

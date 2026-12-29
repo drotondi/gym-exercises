@@ -1,6 +1,8 @@
 # Memoria del proyecto
 
 ## Estado
+- Publicada en https://drotondi.github.io/gym-exercises/ desde `main`.
+- Segunda versión: portada con menú (solo Kettlebell) y animaciones rehechas porque la pesa cambiaba de posición y no se entendían.
 - Versión inicial: 56 ejercicios animados, filtro por 7 zonas, ficha con técnica y variantes, español/inglés, claro/oscuro.
 
 ## Decisiones
@@ -13,4 +15,4 @@
 - La técnica mostrada no fue revisada por un entrenador.
 
 ## Pendientes
-- Llevar a `main` y activar GitHub Pages.
+- Definir próximas secciones del menú.

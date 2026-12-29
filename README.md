@@ -1,6 +1,6 @@
-# Ejercicios con kettlebell
+# Ejercicios de gimnasio
 
-Web app con 56 ejercicios animados, filtrables por zona del cuerpo. Español nativo, inglés opcional.
+Portada con menú de secciones. Primera sección: kettlebell, con 56 ejercicios animados, filtrables por zona del cuerpo. Español nativo, inglés opcional.
 HTML, CSS y JavaScript sin dependencias ni build: lo que está en el repo es lo que se publica.
 
 ## Publicar en GitHub Pages
@@ -32,7 +32,7 @@ Abrir `http://localhost:8000` (abrir `index.html` con doble clic no funciona: us
 
 1. Animación en `js/poses.js`: dos o más cuadros. Lo que no se define queda como parado, en reposo.
 2. Contenido en `js/exercises.js`, en los dos idiomas.
-3. Verificar textos, enlaces y posturas imposibles:
+3. Verificar textos, enlaces y posturas imposibles, y que la pesa no salte ni atraviese el cuerpo:
 
 ```bash
 node scripts/check.mjs
